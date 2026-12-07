@@ -25,6 +25,10 @@ Read only: it queries billing, configuration and job run metadata, never your bu
 
 Amounts are in USD at list price, before any negotiated discount, so your real bill may be lower.
 
+## Open data: Azure Databricks prices in EUR
+
+[`data/`](data/) holds every Azure Databricks list price in euros for 53 Azure regions (CSV and JSON, CC BY 4.0), from the Azure Retail Prices API. See [data/README.md](data/README.md).
+
 ## Going further
 
 These 3 checks are a small part of what usually drives a Databricks bill (VM sizing, spot, Photon, model serving endpoints, storage that is never vacuumed, NAT traffic...).
