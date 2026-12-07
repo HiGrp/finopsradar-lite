@@ -9,7 +9,7 @@ Free, read-only SQL checks that find the 3 most common Databricks cost leaks in 
 | Check | Why it costs money |
 |---|---|
 | Spend by product | See where the bill actually goes: jobs, SQL, all-purpose, serverless, model serving... |
-| Scheduled jobs on all-purpose clusters | All-purpose compute costs much more per DBU than jobs compute. On Azure Premium (France Central list prices), All-Purpose is 0.5013 €/DBU vs 0.2735 €/DBU for Jobs. |
+| Scheduled jobs on all-purpose clusters | All-purpose compute costs much more per DBU than jobs compute. On Azure Premium (France Central list prices), All-Purpose is 0.5013 €/DBU vs 0.2735 €/DBU for Jobs. Billing records carry no job_id for these runs, so the check matches job task runs to clusters through `system.lakeflow.job_task_run_timeline`. |
 | Interactive clusters with no auto-termination (or more than 60 min) | Clusters keep billing after people go home. |
 | SQL warehouses with auto-stop over 10 minutes | Every idle period between queries is billed. |
 
@@ -17,11 +17,11 @@ Each check returns the cost over 30 days and an estimated saving, with the assum
 
 ## Run it
 
-1. Unity Catalog with the `system.billing` and `system.compute` schemas enabled, and `SELECT` on them.
+1. Unity Catalog with the `system.billing`, `system.compute` and `system.lakeflow` schemas enabled, and `SELECT` on them.
 2. Open a SQL editor or a SQL notebook on any SQL warehouse.
 3. Paste [`sql/top3-waste-en.sql`](sql/top3-waste-en.sql) (or the French version [`sql/top3-gaspillages-fr.sql`](sql/top3-gaspillages-fr.sql)) and run all.
 
-Read only: it queries billing and configuration metadata, never your business data, and writes nothing (one temporary view, dropped with your session).
+Read only: it queries billing, configuration and job run metadata, never your business data, and writes nothing (one temporary view, dropped with your session).
 
 Amounts are in USD at list price, before any negotiated discount, so your real bill may be lower.
 

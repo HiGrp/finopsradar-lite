@@ -3,12 +3,13 @@
 --  https://finopsradar.com
 --
 --  Ce script est 100 % en LECTURE SEULE : il ne lit que les tables
---  système de facturation et de configuration (system.billing.*,
---  system.compute.*). Il ne lit aucune de vos données métier et
+--  système de facturation, de configuration et d'historique des jobs
+--  (system.billing.*, system.compute.*, system.lakeflow.*). Il ne lit
+--  aucune de vos données métier et
 --  n'écrit rien.
 --
---  Prérequis : Unity Catalog activé, tables système "billing" et
---  "compute" activées, droit SELECT sur ces schémas.
+--  Prérequis : Unity Catalog activé, tables système "billing",
+--  "compute" et "lakeflow" activées, droit SELECT sur ces schémas.
 --  À exécuter dans un SQL Warehouse ou un notebook SQL.
 --
 --  Les montants sont calculés au PRIX CATALOGUE (USD, avant remise
@@ -26,8 +27,11 @@
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE TEMPORARY VIEW frr_usage_cost AS
 SELECT
+  u.workspace_id,
   u.usage_date,
+  u.usage_start_time,
   u.sku_name,
+  u.billing_origin_product,
   u.usage_metadata.cluster_id   AS cluster_id,
   u.usage_metadata.warehouse_id AS warehouse_id,
   u.usage_metadata.job_id       AS job_id,
@@ -46,18 +50,57 @@ WHERE u.usage_date >= date_sub(current_date(), 30);
 -- ---------------------------------------------------------------------
 -- 1. Jobs planifiés qui tournent sur des clusters "all-purpose"
 --    Les clusters all-purpose (interactifs) coûtent nettement plus cher
---    par DBU que le "jobs compute". Hypothèse d'économie : 40 % du coût
+--    par DBU que le "jobs compute" (environ 45 % de moins en Jobs au
+--    prix catalogue Azure Premium).
+--    La facturation ne porte pas de job_id quand un job tourne sur un
+--    cluster all-purpose : les exécutions sont donc rapprochées des
+--    clusters via system.lakeflow.job_task_run_timeline.
+--    cout_jobs_30j_usd = coût du cluster x part de ses heures actives
+--    avec un job en cours (approximation : un cluster partagé ne se
+--    découpe pas exactement). Hypothèse d'économie : 40 % de cette part
 --    en basculant ces jobs sur des job clusters.
 -- ---------------------------------------------------------------------
+WITH ap_clusters AS (
+  -- clusters all-purpose (créés depuis l'interface ou l'API)
+  SELECT workspace_id, cluster_id
+  FROM system.compute.clusters
+  WHERE cluster_source IN ('UI', 'API')
+  QUALIFY row_number() OVER (PARTITION BY workspace_id, cluster_id ORDER BY change_time DESC) = 1
+),
+task_runs AS (
+  -- exécutions de tâches de jobs des 30 derniers jours sur ces clusters
+  SELECT r.workspace_id, r.job_id, r.period_start_time, r.cluster_id
+  FROM (
+    SELECT workspace_id, job_id, period_start_time, explode(compute_ids) AS cluster_id
+    FROM system.lakeflow.job_task_run_timeline
+    WHERE period_start_time >= date_sub(current_date(), 30)
+  ) r
+  JOIN ap_clusters c ON c.workspace_id = r.workspace_id AND c.cluster_id = r.cluster_id
+),
+job_hours AS (
+  SELECT workspace_id, cluster_id,
+         count(DISTINCT date_trunc('HOUR', period_start_time)) AS job_hours
+  FROM task_runs
+  GROUP BY workspace_id, cluster_id
+),
+ap_cost AS (
+  SELECT workspace_id, cluster_id,
+         count(DISTINCT date_trunc('HOUR', usage_start_time)) AS active_hours,
+         sum(cost_usd) AS cost_usd
+  FROM frr_usage_cost
+  WHERE billing_origin_product = 'ALL_PURPOSE'
+  GROUP BY workspace_id, cluster_id
+)
 SELECT
-  'Jobs sur clusters all-purpose' AS gaspillage,
-  count(DISTINCT job_id)          AS nb_jobs_concernes,
-  round(sum(cost_usd), 0)         AS cout_30j_usd,
-  round(sum(cost_usd) * 0.40, 0)  AS economie_estimee_30j_usd,
-  round(sum(cost_usd) * 0.40 * 12, 0) AS economie_estimee_an_usd
-FROM frr_usage_cost
-WHERE job_id IS NOT NULL
-  AND sku_name LIKE '%ALL_PURPOSE%';
+  'Jobs sur clusters all-purpose'                   AS gaspillage,
+  (SELECT count(DISTINCT workspace_id, job_id) FROM task_runs) AS nb_jobs_concernes,
+  count(*)                                          AS nb_clusters,
+  round(sum(a.cost_usd), 0)                         AS cout_clusters_30j_usd,
+  round(sum(a.cost_usd * least(1, j.job_hours / a.active_hours)), 0)             AS cout_jobs_30j_usd,
+  round(sum(a.cost_usd * least(1, j.job_hours / a.active_hours)) * 0.40, 0)      AS economie_estimee_30j_usd,
+  round(sum(a.cost_usd * least(1, j.job_hours / a.active_hours)) * 0.40 * 12, 0) AS economie_estimee_an_usd
+FROM job_hours j
+JOIN ap_cost a ON a.workspace_id = j.workspace_id AND a.cluster_id = j.cluster_id;
 
 
 -- ---------------------------------------------------------------------

@@ -3,11 +3,12 @@
 --  https://github.com/HiGrp/finopsradar-lite
 --
 --  READ ONLY. It only reads the billing and compute system tables
---  (system.billing.*, system.compute.*). It reads none of your business
+--  (system.billing.*, system.compute.*) and job run history
+--  (system.lakeflow.*). It reads none of your business
 --  data and writes nothing (the temporary view lives in your session).
 --
---  Requirements: Unity Catalog, the "billing" and "compute" system
---  schemas enabled, SELECT on them. Run in a SQL warehouse or a SQL
+--  Requirements: Unity Catalog, the "billing", "compute" and "lakeflow"
+--  system schemas enabled, SELECT on them. Run in a SQL warehouse or a SQL
 --  notebook.
 --
 --  Amounts use LIST PRICES (USD, before any negotiated discount) over
@@ -21,7 +22,9 @@
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE TEMPORARY VIEW frr_usage_cost AS
 SELECT
+  u.workspace_id,
   u.usage_date,
+  u.usage_start_time,
   u.sku_name,
   u.billing_origin_product,
   u.usage_metadata.cluster_id   AS cluster_id,
@@ -54,18 +57,56 @@ ORDER BY cost_30d_usd DESC;
 -- ---------------------------------------------------------------------
 -- 1. Scheduled jobs running on all-purpose clusters
 --    All-purpose (interactive) compute costs much more per DBU than
---    jobs compute. Assumed saving: 40% of that cost by moving these
+--    jobs compute (about 45% less on Jobs at Azure Premium list prices).
+--    Billing records do not carry a job_id when a job runs on an
+--    all-purpose cluster, so the job runs are matched to the clusters
+--    through system.lakeflow.job_task_run_timeline.
+--    job_cost_30d_usd = cluster cost x share of its active hours with a
+--    job task running (an approximation: a shared cluster cannot be
+--    split exactly). Assumed saving: 40% of that share by moving these
 --    jobs to job clusters.
 -- ---------------------------------------------------------------------
+WITH ap_clusters AS (
+  -- all-purpose clusters (created from the UI or the API)
+  SELECT workspace_id, cluster_id
+  FROM system.compute.clusters
+  WHERE cluster_source IN ('UI', 'API')
+  QUALIFY row_number() OVER (PARTITION BY workspace_id, cluster_id ORDER BY change_time DESC) = 1
+),
+task_runs AS (
+  -- job task runs of the last 30 days that ran on those clusters
+  SELECT r.workspace_id, r.job_id, r.period_start_time, r.cluster_id
+  FROM (
+    SELECT workspace_id, job_id, period_start_time, explode(compute_ids) AS cluster_id
+    FROM system.lakeflow.job_task_run_timeline
+    WHERE period_start_time >= date_sub(current_date(), 30)
+  ) r
+  JOIN ap_clusters c ON c.workspace_id = r.workspace_id AND c.cluster_id = r.cluster_id
+),
+job_hours AS (
+  SELECT workspace_id, cluster_id,
+         count(DISTINCT date_trunc('HOUR', period_start_time)) AS job_hours
+  FROM task_runs
+  GROUP BY workspace_id, cluster_id
+),
+ap_cost AS (
+  SELECT workspace_id, cluster_id,
+         count(DISTINCT date_trunc('HOUR', usage_start_time)) AS active_hours,
+         sum(cost_usd) AS cost_usd
+  FROM frr_usage_cost
+  WHERE billing_origin_product = 'ALL_PURPOSE'
+  GROUP BY workspace_id, cluster_id
+)
 SELECT
-  'Jobs on all-purpose clusters'       AS leak,
-  count(DISTINCT job_id)               AS jobs,
-  round(sum(cost_usd), 0)              AS cost_30d_usd,
-  round(sum(cost_usd) * 0.40, 0)       AS est_saving_30d_usd,
-  round(sum(cost_usd) * 0.40 * 12, 0)  AS est_saving_year_usd
-FROM frr_usage_cost
-WHERE job_id IS NOT NULL
-  AND sku_name LIKE '%ALL_PURPOSE%';
+  'Jobs on all-purpose clusters'                    AS leak,
+  (SELECT count(DISTINCT workspace_id, job_id) FROM task_runs) AS jobs,
+  count(*)                                          AS clusters,
+  round(sum(a.cost_usd), 0)                         AS clusters_cost_30d_usd,
+  round(sum(a.cost_usd * least(1, j.job_hours / a.active_hours)), 0)             AS job_cost_30d_usd,
+  round(sum(a.cost_usd * least(1, j.job_hours / a.active_hours)) * 0.40, 0)      AS est_saving_30d_usd,
+  round(sum(a.cost_usd * least(1, j.job_hours / a.active_hours)) * 0.40 * 12, 0) AS est_saving_year_usd
+FROM job_hours j
+JOIN ap_cost a ON a.workspace_id = j.workspace_id AND a.cluster_id = j.cluster_id;
 
 
 -- ---------------------------------------------------------------------
