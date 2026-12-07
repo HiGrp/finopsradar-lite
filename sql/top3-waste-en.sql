@@ -1,6 +1,6 @@
 -- =====================================================================
 --  finopsradar-lite: top 3 Databricks cost leaks (free version)
---  https://github.com/Hamaoui-Issame/finopsradar-lite
+--  https://github.com/HiGrp/finopsradar-lite
 --
 --  READ ONLY. It only reads the billing and compute system tables
 --  (system.billing.*, system.compute.*). It reads none of your business
