@@ -1,0 +1,58 @@
+# finopsradar-lite
+
+Free, read-only SQL checks that find the 3 most common Databricks cost leaks in a few minutes, from your own system tables.
+
+*Version française plus bas.*
+
+## What it checks (last 30 days, list prices)
+
+| Check | Why it costs money |
+|---|---|
+| Spend by product | See where the bill actually goes: jobs, SQL, all-purpose, serverless, model serving... |
+| Scheduled jobs on all-purpose clusters | All-purpose compute costs much more per DBU than jobs compute. On Azure Premium (France Central list prices), All-Purpose is 0.5013 €/DBU vs 0.2735 €/DBU for Jobs. |
+| Interactive clusters with no auto-termination (or more than 60 min) | Clusters keep billing after people go home. |
+| SQL warehouses with auto-stop over 10 minutes | Every idle period between queries is billed. |
+
+Each check returns the cost over 30 days and an estimated saving, with the assumption written next to the query. The estimates are deliberately cautious.
+
+## Run it
+
+1. Unity Catalog with the `system.billing` and `system.compute` schemas enabled, and `SELECT` on them.
+2. Open a SQL editor or a SQL notebook on any SQL warehouse.
+3. Paste [`sql/top3-waste-en.sql`](sql/top3-waste-en.sql) (or the French version [`sql/top3-gaspillages-fr.sql`](sql/top3-gaspillages-fr.sql)) and run all.
+
+Read only: it queries billing and configuration metadata, never your business data, and writes nothing (one temporary view, dropped with your session).
+
+Amounts are in USD at list price, before any negotiated discount, so your real bill may be lower.
+
+## Going further
+
+These 3 checks are a small part of what usually drives a Databricks bill (VM sizing, spot, Photon, model serving endpoints, storage that is never vacuumed, NAT traffic...).
+
+Free tools (in French):
+
+- [Databricks on Azure cost simulator](https://finopsradar.com/outils/simulateur-cout-databricks-azure.html)
+- [Azure Databricks bill analyzer](https://finopsradar.com/outils/analyseur-facture-azure-databricks.html): drop a Cost Management CSV export; it never leaves your browser
+- [Azure Databricks DBU prices by region](https://finopsradar.com/prix/)
+
+For a full review (100+ rules, Azure bill included, 5 days, read only), see [FinOps Radar](https://finopsradar.com/).
+
+---
+
+## En français
+
+Des requêtes SQL gratuites, en lecture seule, qui trouvent en quelques minutes les 3 gaspillages Databricks les plus fréquents à partir de vos tables système :
+
+- les jobs planifiés qui tournent sur des clusters all-purpose (le DBU all-purpose coûte nettement plus cher que le DBU Jobs) ;
+- les clusters interactifs sans arrêt automatique, ou avec un délai de plus d'une heure ;
+- les SQL warehouses dont l'arrêt automatique dépasse 10 minutes.
+
+Lancez [`sql/top3-gaspillages-fr.sql`](sql/top3-gaspillages-fr.sql) dans un SQL warehouse. Les montants sont au prix catalogue (USD) sur 30 jours, et chaque économie est une estimation prudente dont l'hypothèse est écrite à côté de la requête.
+
+Guide détaillé : [Tables système Databricks : le coût de chaque cluster, job et warehouse](https://finopsradar.com/ressources/tables-systeme-databricks-cout-cluster-job-warehouse.html).
+
+Diagnostic complet en 5 jours, gratuit si nous trouvons moins de 10 000 € d'économies par an : [finopsradar.com](https://finopsradar.com/).
+
+## License
+
+MIT. Issues and pull requests welcome: if a query fails on your workspace, open an issue with the error message.
