@@ -44,7 +44,7 @@ SELECT
             / nullif(sum(cost_usd), 0), 1)                   AS pct_with_no_tag_at_all
 FROM cost
 GROUP BY ROLLUP (product)
-ORDER BY grouping(product) DESC, without_tag_usd DESC NULLS LAST;
+ORDER BY (product = 'ALL PRODUCTS') DESC, without_tag_usd DESC NULLS LAST;
 
 -- How to read it:
 --  * the first row is the whole account: above 10 % without tag, nobody
