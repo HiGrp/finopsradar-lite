@@ -31,6 +31,7 @@ Amounts are in USD at list price, before any negotiated discount, so your real b
 |---|---|
 | [`sql/top-jobs-cost.sql`](sql/top-jobs-cost.sql) | The 20 most expensive jobs over 30 days, with their name, annualized cost, share of job spend and SKUs used. A quick way to pick which jobs to tune first. |
 | [`sql/daily-spend-spikes.sql`](sql/daily-spend-spikes.sql) | Days in the last 45 where a workspace and product spent at least 1.5 times its average of the 7 previous days. Catches a cluster left running or a raised auto-stop before the monthly bill does. |
+| [`sql/sql-warehouse-cost.sql`](sql/sql-warehouse-cost.sql) | Each SQL warehouse that billed in the last 30 days, with its type, size, scaling range, auto-stop and annualized cost, plus a flag on the setting to look at first (auto-stop disabled or too long, min clusters above 1, classic type). |
 | [`sql/untagged-spend.sql`](sql/untagged-spend.sql) | Share of spend per product (jobs, SQL, all-purpose, serverless...) that carries no chargeback tag, such as `cost_center`. Untagged spend is the part nobody owns, so nobody cuts it. |
 
 ## Open data: Azure Databricks prices in EUR
