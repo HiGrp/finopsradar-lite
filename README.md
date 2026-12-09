@@ -29,6 +29,7 @@ Amounts are in USD at list price, before any negotiated discount, so your real b
 
 | File | What it gives you |
 |---|---|
+| [`sql/all-purpose-clusters-cost.sql`](sql/all-purpose-clusters-cost.sql) | Each interactive (all-purpose) cluster that billed in the last 30 days, with its owner, size, auto-termination, billed hours and the share of its cost between 20h and 7h UTC. A flag points at the setting to fix first: no auto-termination, a long timeout, or night work that belongs on a job cluster. |
 | [`sql/top-jobs-cost.sql`](sql/top-jobs-cost.sql) | The 20 most expensive jobs over 30 days, with their name, annualized cost, share of job spend and SKUs used. A quick way to pick which jobs to tune first. |
 | [`sql/daily-spend-spikes.sql`](sql/daily-spend-spikes.sql) | Days in the last 45 where a workspace and product spent at least 1.5 times its average of the 7 previous days. Catches a cluster left running or a raised auto-stop before the monthly bill does. |
 | [`sql/sql-warehouse-cost.sql`](sql/sql-warehouse-cost.sql) | Each SQL warehouse that billed in the last 30 days, with its type, size, scaling range, auto-stop and annualized cost, plus a flag on the setting to look at first (auto-stop disabled or too long, min clusters above 1, classic type). |
