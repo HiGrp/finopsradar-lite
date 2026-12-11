@@ -164,6 +164,7 @@ FROM frr_usage_cost;
 --  Ces 3 contrôles ne représentent qu'une petite partie des gaspillages
 --  habituels (dimensionnement des VM Azure, endpoints de serving,
 --  stockage non purgé, Photon, spot, etc.).
---  Diagnostic complet en 5 jours, gratuit si nous trouvons moins de
---  10 000 €/an d'économies : https://calendly.com/higroup/finops-radar
+--  Diagnostic complet en 5 jours, à prix fixe et garanti : non facturé
+--  s'il trouve moins de 10 000 €/an d'économies.
+--  https://calendly.com/higroup/finops-radar
 -- =====================================================================

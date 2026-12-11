@@ -54,7 +54,7 @@ Free tools (in French):
 - [Azure Databricks bill analyzer](https://finopsradar.com/outils/analyseur-facture-azure-databricks.html): drop a Cost Management CSV export; it never leaves your browser
 - [Azure Databricks DBU prices by region](https://finopsradar.com/prix/)
 
-For a full review (100+ rules, Azure bill included, 5 days, read only), see [FinOps Radar](https://finopsradar.com/).
+For a full review (100+ rules, Azure bill included, 5 days, read only, fixed price and guaranteed: not billed if it finds less than €10,000 of yearly savings), see [FinOps Radar](https://finopsradar.com/).
 
 ---
 
@@ -70,7 +70,7 @@ Lancez [`sql/top3-gaspillages-fr.sql`](sql/top3-gaspillages-fr.sql) dans un SQL 
 
 Guide détaillé : [Tables système Databricks : le coût de chaque cluster, job et warehouse](https://finopsradar.com/ressources/tables-systeme-databricks-cout-cluster-job-warehouse.html).
 
-Diagnostic complet en 5 jours, gratuit si nous trouvons moins de 10 000 € d'économies par an : [finopsradar.com](https://finopsradar.com/).
+Diagnostic complet en 5 jours, à prix fixe et garanti : s'il trouve moins de 10 000 € d'économies par an, il n'est pas facturé. Détails : [finopsradar.com](https://finopsradar.com/).
 
 ## License
 
